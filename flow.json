@@ -1,0 +1,491 @@
+[
+    {
+        "id": "69230b5e38ef039b",
+        "type": "tab",
+        "label": "Smart Farm Logic",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "a51ff10fb9e547aa",
+        "type": "mqtt in",
+        "z": "69230b5e38ef039b",
+        "name": "",
+        "topic": "smart_farm/sensors",
+        "qos": "0",
+        "datatype": "auto",
+        "broker": "mqtt_local_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 140,
+        "wires": [
+            [
+                "8d48e82916a5c785"
+            ]
+        ]
+    },
+    {
+        "id": "8d48e82916a5c785",
+        "type": "json",
+        "z": "69230b5e38ef039b",
+        "name": "",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 170,
+        "y": 280,
+        "wires": [
+            [
+                "7cd205b8539bb816"
+            ]
+        ]
+    },
+    {
+        "id": "7cd205b8539bb816",
+        "type": "function",
+        "z": "69230b5e38ef039b",
+        "name": "Calc Means & Save Context",
+        "func": "// Extract sensors data\nlet sensors = msg.payload.sensors;\n\n// Initialize sums and counts\nlet sums = { ph: 0, temperature: 0, turbidity: 0 };\nlet counts = { ph: 0, temperature: 0, turbidity: 0 };\n\n// Loop through all sensors\nfor (let key in sensors) {\n    let s = sensors[key];\n    if (s.value !== null && sums.hasOwnProperty(s.type)) {\n        sums[s.type] += s.value;\n        counts[s.type]++;\n    }\n}\n\n// Calculate Means\nlet means = {};\nfor (let type in sums) {\n    means[type] = counts[type] > 0 ? (sums[type] / counts[type]) : 0;\n}\n\n// IMPORTANT: Save means to a separate message property\n// so it survives the HTTP request to the prediction API\nmsg.means = means;\n\n// Payload for Prediction API\nmsg.payload = means;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 280,
+        "wires": [
+            [
+                "4240fb17110f569c"
+            ]
+        ]
+    },
+    {
+        "id": "4240fb17110f569c",
+        "type": "http request",
+        "z": "69230b5e38ef039b",
+        "name": "POST /predict",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://localhost:8000/predict",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 620,
+        "y": 280,
+        "wires": [
+            [
+                "8521837cbee83f59",
+                "46ac2713d2bbdbf4"
+            ]
+        ]
+    },
+    {
+        "id": "8521837cbee83f59",
+        "type": "switch",
+        "z": "69230b5e38ef039b",
+        "name": "Check Status",
+        "property": "payload.status",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "SAINE",
+                "vt": "str"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 850,
+        "y": 280,
+        "wires": [
+            [
+                "99cafa4896e2327e"
+            ],
+            [
+                "3f31645f2f4f1793"
+            ]
+        ]
+    },
+    {
+        "id": "99cafa4896e2327e",
+        "type": "change",
+        "z": "69230b5e38ef039b",
+        "name": "Prep Data (OFF)",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "OFF",
+                "tot": "str"
+            },
+            {
+                "t": "set",
+                "p": "pumpState",
+                "pt": "msg",
+                "to": "OFF",
+                "tot": "str"
+            },
+            {
+                "t": "set",
+                "p": "waterStatus",
+                "pt": "msg",
+                "to": "SAINE",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 950,
+        "y": 100,
+        "wires": [
+            [
+                "1271f0db8b42acdd",
+                "291faf2fc042ce97"
+            ]
+        ]
+    },
+    {
+        "id": "3f31645f2f4f1793",
+        "type": "change",
+        "z": "69230b5e38ef039b",
+        "name": "Prep Data (ON)",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "ON",
+                "tot": "str"
+            },
+            {
+                "t": "set",
+                "p": "pumpState",
+                "pt": "msg",
+                "to": "ON",
+                "tot": "str"
+            },
+            {
+                "t": "set",
+                "p": "waterStatus",
+                "pt": "msg",
+                "to": "POLLUÉE",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 960,
+        "y": 400,
+        "wires": [
+            [
+                "1271f0db8b42acdd",
+                "291faf2fc042ce97"
+            ]
+        ]
+    },
+    {
+        "id": "1271f0db8b42acdd",
+        "type": "mqtt out",
+        "z": "69230b5e38ef039b",
+        "name": "Pump Command",
+        "topic": "smart_farm/control",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqtt_local_broker",
+        "x": 1190,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "291faf2fc042ce97",
+        "type": "function",
+        "z": "69230b5e38ef039b",
+        "name": "Format for Ingest Controller",
+        "func": "// Retrieve the means we saved earlier\nlet m = msg.means;\n\n// Construct Body for /api/sensors/ingest\n// Matches: const { ph, temp, turb, status, pump } = req.body;\nmsg.payload = {\n    ph: m.ph,\n    temp: m.temperature,\n    turb: m.turbidity,\n    status: msg.waterStatus, // SAINE or POLLUÉE\n    pump: msg.pumpState      // ON or OFF\n};\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1180,
+        "y": 560,
+        "wires": [
+            [
+                "2872fbaa797146fb"
+            ]
+        ]
+    },
+    {
+        "id": "2872fbaa797146fb",
+        "type": "http request",
+        "z": "69230b5e38ef039b",
+        "name": "POST /ingest",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://localhost:5000/api/sensors/ingest",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1390,
+        "y": 560,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "6d87e8be409c2a78",
+        "type": "mqtt in",
+        "z": "69230b5e38ef039b",
+        "name": "",
+        "topic": "smart_farm/alerts",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "mqtt_local_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 400,
+        "wires": [
+            [
+                "ce2193050ac232fa"
+            ]
+        ]
+    },
+    {
+        "id": "ce2193050ac232fa",
+        "type": "function",
+        "z": "69230b5e38ef039b",
+        "name": "Map ID to Name",
+        "func": "// Backend expects: { \"name\": \"sensorX\", \"status\": \"broken\" }\n// Input is: { \"sensor_id\": \"sensorX\", ... }\n\nmsg.payload = {\n    name: msg.payload.sensor_id,\n    status: \"broken\"\n};\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 400,
+        "wires": [
+            [
+                "3d365a3517ac551f",
+                "17d13a8e3e743507"
+            ]
+        ]
+    },
+    {
+        "id": "3d365a3517ac551f",
+        "type": "http request",
+        "z": "69230b5e38ef039b",
+        "name": "POST /sensors/health",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://localhost:5000/api/sensors/health",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 560,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "773eef38fea680b5",
+        "type": "mqtt in",
+        "z": "69230b5e38ef039b",
+        "name": "",
+        "topic": "smart_farm/actuators",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "mqtt_local_broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 500,
+        "wires": [
+            [
+                "c46a13701dba1ffd"
+            ]
+        ]
+    },
+    {
+        "id": "c46a13701dba1ffd",
+        "type": "switch",
+        "z": "69230b5e38ef039b",
+        "name": "Check Status",
+        "property": "payload.status",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "neq",
+                "v": "WORKING",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 350,
+        "y": 500,
+        "wires": [
+            [
+                "c9f718acb33527f1"
+            ]
+        ]
+    },
+    {
+        "id": "c9f718acb33527f1",
+        "type": "function",
+        "z": "69230b5e38ef039b",
+        "name": "Format Actuator Body",
+        "func": "// Backend expects: { \"name\": \"pump1\", \"status\": \"broken\" }\n// Since Python sends a general status, we map it to pump1 for now.\n\nmsg.payload = {\n    name: \"pump1\",\n    status: \"broken\"\n};\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 500,
+        "wires": [
+            [
+                "ee81409367b06ccf",
+                "97cb9523cf061e61"
+            ]
+        ]
+    },
+    {
+        "id": "ee81409367b06ccf",
+        "type": "http request",
+        "z": "69230b5e38ef039b",
+        "name": "POST /actuators/health",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://localhost:5000/api/actuators/health",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 810,
+        "y": 500,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "46ac2713d2bbdbf4",
+        "type": "debug",
+        "z": "69230b5e38ef039b",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 660,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "17d13a8e3e743507",
+        "type": "debug",
+        "z": "69230b5e38ef039b",
+        "name": "sensore health request",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 510,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "97cb9523cf061e61",
+        "type": "debug",
+        "z": "69230b5e38ef039b",
+        "name": "debug 3",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 750,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "mqtt_local_broker",
+        "type": "mqtt-broker",
+        "name": "Localhost Broker",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    }
+]
